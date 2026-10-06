@@ -1,16 +1,14 @@
-Task ID,Task,Status,Proposed reviewer / owner,Evidence / note
-S2-01,Implement account registration/login/logout/sessions,Done,Mario Cardenas (proposed reviewer),Prepared and tested; member contribution not asserted
-S2-02,Refine problem statement and document client-feature uncertainty,Done,Timothy Kindell (proposed reviewer),Draft completed; client confirmation pending
-S2-03,Write ten use cases,Done,Timothy Kindell (proposed reviewer),Ten records included
-S2-04,Write ten matching requirement records,Done,Manansseh Addae (proposed reviewer),Ten records included
-S2-05,Revise context and four use-case diagrams,Done,Jason Kim (proposed reviewer),Included in report
-S2-06,Revise activity and database/class diagrams,Done,Antonio Scott (proposed reviewer),Included in report
-S2-07,Implement schema and GUI/database workflows,Done,Group 6 (review pending),Six tables; catalog/build/cart/admin
-S2-08,Verify backend and browser workflows,Done,Group 6 (review pending),11 tests passed; 10 real page captures
-S2-09,Prepare report and runnable package,Done,Manansseh Addae (proposed reviewer),"PDF, Word, source and run instructions"
-S2-10,Confirm three requirements with Group 7,To Do,Group 6 coordinator (confirm),Client response not supplied
-S2-11,Confirm coordinator differs from Sprint 1,To Do,Group 6,Mario proposed; prior coordinator unknown
-S2-12,Publish source and project board to actual GitHub,To Do,Group 6,Repository/account not supplied
-S2-13,Insert real GitHub link and screenshots,To Do,Manansseh Addae (proposed),After publication
-S2-14,"Review feedback, client scope, and assignments",To Do,All Group 6 members,No approval or past member work assumed
-S2-15,Final individual submission and printed copy,To Do,Each member / coordinator,October 6 before class
+Task ID,Task,Status,Proposed reviewer / owner
+S2-01,"User registration, login, logout, and sessions",Done,Mario Cardenas (proposed reviewer)
+S2-02,Revised problem statement and ten use cases,Done,Timothy Kindell (proposed reviewer)
+S2-03,Ten matching requirement records,Done,Manansseh Addae (proposed reviewer)
+S2-04,Context and four use-case diagrams,Done,Jason Kim (proposed reviewer)
+S2-05,"Activity, database, and class diagrams",Done,Antonio Scott (proposed reviewer)
+S2-06,"SQL schema, catalog, builds, cart, and admin",Done,Group 6
+S2-07,Eleven backend tests and ten browser captures,Done,Verified artifact
+S2-08,Runnable source published to GitHub main,Done,Verified artifact
+S2-09,GitHub evidence and final PDF/Word/ZIP,Done,Manansseh Addae
+S2-10,Confirm three client requirements with Group 7,To Do,Coordinator (confirm)
+S2-11,Confirm coordinator rotation and assignments,To Do,Group 6
+S2-12,Incorporate actual instructor feedback,To Do,Group 6
+S2-13,"Final review, individual submissions, and printed copy",To Do,Group 6

@@ -1,5 +1,9 @@
 # BuildWise — Group 6, Sprint 2
 
+Repository: https://github.com/Mananssehh/BuildWise-Group6
+
+Sprint 2 project: https://github.com/users/Mananssehh/projects/1
+
 A working local PC-parts application with a browser GUI, Python backend, and SQLite database.
 
 ## Run without an IDE
@@ -69,7 +73,7 @@ Eleven integration tests use an isolated temporary database/server. The report a
 
 ## Final information the group must verify
 
-The package is complete for the supplied local implementation scope. The final class submission still needs the group's real GitHub link and project screenshots, confirmation of a rotated Sprint 2 coordinator, actual task assignments, the three confirmed client requirements, and any instructor feedback. The report explicitly marks these rather than fabricating them.
+The package is complete for the supplied local implementation scope. The GitHub repository and Sprint 2 project have been created. The group still needs to confirm a rotated Sprint 2 coordinator, actual task assignments, three client requirements, and any instructor feedback. The report explicitly marks these rather than fabricating them.
 
 Sprint 1 listed Goal Setter, AI Nutrition Recommendation, and Period Tracking as client features. They are preserved as unconfirmed scope items; the last two do not clearly fit PC commerce.
 
