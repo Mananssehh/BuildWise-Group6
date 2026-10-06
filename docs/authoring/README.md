@@ -1,0 +1,1 @@
+Optional authoring sources; these are not needed to run the application. Original scripts were executed from the authoring workspace with deliverables/BuildWise_Sprint2 as output. Dependencies: python-docx, reportlab, Pillow; DejaVu font files. Adjust ROOT/OUT and font paths for your environment before regenerating. Existing PDF/Word/PNG deliverables are already included.
