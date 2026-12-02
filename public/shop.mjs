@@ -4,7 +4,7 @@ const categories=['CPU','Motherboard','RAM','GPU','Storage','PSU','Case'];
 const label={CPU:'Processors',Motherboard:'Motherboards',RAM:'Memory',GPU:'Graphics cards',Storage:'Storage',PSU:'Power supplies',Case:'Cases'};
 const html=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
-function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{notify('This browser could not save your changes.');}}
+function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{notify('This browser could not save your changes.');return false;}}
 let catalog=[];
 let cart=read('bw-web-cart',{}),build=read('bw-web-build',{}),chats=read('bw-web-chats',[]);
 let account=null, afterSignIn=false, accountMode='login', checkoutAttempt, startingCheckout=false;
@@ -91,7 +91,7 @@ function renderBuild(){
 function renderChat(){
   body.innerHTML=`<div class="tabs"><button data-chat="current" aria-pressed="${!viewSaved}">Conversation</button><button data-chat="saved" aria-pressed="${viewSaved}">Saved chats</button><button data-chat="new" ${busy?'disabled':''}>New chat</button></div>`;
   if(viewSaved){
-    body.innerHTML+=chats.length?chats.map((chat,i)=>`<div class="panel-line"><button data-history="${i}">${html(chat.turns[0].question)}</button></div>`).join(''):'<p>No saved chats yet.</p>';
+    body.innerHTML+=chats.length?chats.map((chat,i)=>`<div class="panel-line"><button data-history="${i}" ${busy?'disabled':''}>${html(chat.turns[0].question)}</button></div>`).join(''):'<p>No saved chats yet.</p>';
     return;
   }
   const transcript=turns.map(turn=>{
@@ -137,9 +137,16 @@ document.addEventListener('click',event=>{
   if(d.qty)changeCart(d.qty,Number(d.delta));
   if(d.load){build=Object.fromEntries(d.load.split(',').map(part).filter(Boolean).map(item=>[item.category,item.id]));save('bw-web-build',build);open('builder');}
   if(d.chat==='current'||d.chat==='saved'){viewSaved=d.chat==='saved';renderChat();}
-  if(d.chat==='new'){turns=[];chatId='';error='';draft='';viewSaved=false;renderChat();}
-  if(d.chat==='save'){chatId ||= crypto.randomUUID();chats=[{id:chatId,turns:[...turns]},...chats.filter(item=>item.id!==chatId)];save('bw-web-chats',chats);body.querySelector('.status').textContent='Saved in this browser.';}
-  if(d.history!==undefined&&!busy){const chat=chats[Number(d.history)];turns=[...chat.turns];chatId=chat.id;error='';draft='';viewSaved=false;renderChat();}
+  if(d.chat==='new'&&!busy){turns=[];chatId='';error='';draft='';viewSaved=false;renderChat();}
+  if(d.chat==='save'&&!busy&&turns.length){
+    const id=chatId||crypto.randomUUID();
+    const next=[{id,turns:structuredClone(turns)},...chats.filter(item=>item.id!==id)];
+    if(save('bw-web-chats',next)){
+      chatId=id;chats=next;
+      body.querySelector('.status').textContent='Saved in this browser. Open Saved chats to return to it.';
+    }else body.querySelector('.status').textContent='Could not save. Allow browser storage and try again.';
+  }
+  if(d.history!==undefined&&!busy){const chat=chats[Number(d.history)];turns=structuredClone(chat.turns);chatId=chat.id;error='';draft='';viewSaved=false;renderChat();}
 });
 $('close').onclick=()=>panel.close();panel.addEventListener('close',()=>{if(!panel.open)panelView='';});
 body.addEventListener('change',event=>{const key=event.target.dataset.build;if(key){build[key]=event.target.value;save('bw-web-build',build);renderBuild();body.querySelector(`[data-build="${key}"]`).focus();}});
