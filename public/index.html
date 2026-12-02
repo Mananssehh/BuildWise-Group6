@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BuildWise | PC Parts & AI Builder</title><link rel="stylesheet" href="/style.css"><script type="module" src="/shop.mjs"></script></head>
+<body>
+<header class="masthead"><div class="wrap bar"><a class="logo" href="/">build<span>wise</span></a>
+<form id="search"><input id="query" aria-label="Search parts" placeholder="Search processors, graphics cards, memory…" type="search"><button>Search</button></form>
+<nav aria-label="Shopping"><button id="account-button" data-open="account">Sign in</button><button data-open="builder">PC builder</button><button data-open="cart">Cart <b id="count">0</b></button></nav></div></header>
+<main class="wrap">
+<section class="hero"><div><p class="kicker">BUILDWISE SHOPPING ASSISTANT</p><h1>Find the right parts.<br><em>Build with confidence.</em></h1><p>Tell us what you want to build and what you want to spend. Get an editable parts list from the BuildWise catalog.</p><button data-open="assistant" class="primary">✦ Ask BuildWise AI</button></div>
+<div class="hero-build"><span class="kicker">START WITH A GOAL</span><strong>What are you building?</strong><button class="starter" data-prompt="Help me build a gaming PC.">Gaming PC <span>›</span></button><button class="starter" data-prompt="I need a PC for video editing.">Editing workstation <span>›</span></button><button class="starter" data-prompt="Help me find a graphics card.">Graphics card <span>›</span></button></div></section>
+<div id="catalog-top" class="catalog-heading"><div><h2>Shop PC parts</h2><p id="results" aria-live="polite"></p></div><label>Sort <select id="sort"><option value="featured">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></label></div>
+<div id="categories" class="categories" aria-label="Part categories"></div><section id="products" class="products" aria-label="Catalog"></section>
+<footer>BuildWise team demo · Sample inventory and pricing</footer></main>
+<dialog id="panel" aria-labelledby="panel-title"><header class="panel-head"><h2 id="panel-title"></h2><button id="close" aria-label="Close">×</button></header><div id="panel-body"></div></dialog>
+<div id="notice" role="status"></div>
+</body></html>

@@ -1,1 +1,0 @@
-Optional authoring files used to create the diagrams and the Sprint 1-style Word report. These files are not needed to run the application. The finished PDF and Word report are already included. To regenerate the Word report, install python-docx and run make_report.py from the original project workspace.

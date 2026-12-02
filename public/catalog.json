@@ -1,0 +1,112 @@
+[
+  {
+    "id": 1,
+    "name": "AMD Ryzen 5 7600",
+    "category": "CPU",
+    "price": 18900,
+    "stock": 12,
+    "socket": "AM5",
+    "memory": null,
+    "description": "6 cores / 12 threads. Demo inventory."
+  },
+  {
+    "id": 2,
+    "name": "Intel Core i5-14400F",
+    "category": "CPU",
+    "price": 17900,
+    "stock": 10,
+    "socket": "LGA1700",
+    "memory": null,
+    "description": "10 cores. Demo inventory."
+  },
+  {
+    "id": 3,
+    "name": "MSI B650 Gaming Plus",
+    "category": "Motherboard",
+    "price": 15900,
+    "stock": 8,
+    "socket": "AM5",
+    "memory": "DDR5",
+    "description": "ATX motherboard for AM5 processors."
+  },
+  {
+    "id": 4,
+    "name": "ASUS B760 Plus",
+    "category": "Motherboard",
+    "price": 14900,
+    "stock": 9,
+    "socket": "LGA1700",
+    "memory": "DDR5",
+    "description": "ATX motherboard for Intel LGA1700."
+  },
+  {
+    "id": 5,
+    "name": "Corsair Vengeance 32GB DDR5",
+    "category": "RAM",
+    "price": 8900,
+    "stock": 20,
+    "socket": null,
+    "memory": "DDR5",
+    "description": "2 x 16GB memory kit."
+  },
+  {
+    "id": 6,
+    "name": "Kingston Fury 16GB DDR4",
+    "category": "RAM",
+    "price": 3900,
+    "stock": 20,
+    "socket": null,
+    "memory": "DDR4",
+    "description": "DDR4 memory; incompatible with demo DDR5 boards."
+  },
+  {
+    "id": 7,
+    "name": "NVIDIA GeForce RTX 4060",
+    "category": "GPU",
+    "price": 29900,
+    "stock": 6,
+    "socket": null,
+    "memory": null,
+    "description": "8GB graphics card."
+  },
+  {
+    "id": 8,
+    "name": "AMD Radeon RX 7600",
+    "category": "GPU",
+    "price": 25900,
+    "stock": 7,
+    "socket": null,
+    "memory": null,
+    "description": "8GB graphics card."
+  },
+  {
+    "id": 9,
+    "name": "Samsung 990 EVO 1TB",
+    "category": "Storage",
+    "price": 7900,
+    "stock": 18,
+    "socket": null,
+    "memory": null,
+    "description": "M.2 NVMe solid state drive."
+  },
+  {
+    "id": 10,
+    "name": "Corsair RM750e",
+    "category": "PSU",
+    "price": 9900,
+    "stock": 12,
+    "socket": null,
+    "memory": null,
+    "description": "750W power supply. Wattage verification deferred."
+  },
+  {
+    "id": 11,
+    "name": "NZXT H5 Flow",
+    "category": "Case",
+    "price": 8900,
+    "stock": 10,
+    "socket": null,
+    "memory": null,
+    "description": "ATX tower. Physical clearance verification deferred."
+  }
+]

@@ -1,0 +1,30 @@
+{
+  "name": "buildwise-team-demo",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "ratelimits": [
+    {
+      "name": "ACCOUNT_LIMIT",
+      "namespace_id": "621207",
+      "simple": {
+        "limit": 8,
+        "period": 60
+      }
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "buildwise-store",
+      "database_id": "d32f06f5-38ba-4fd1-be68-8e83f5064d63"
+    }
+  ]
+}
