@@ -23,7 +23,7 @@ The interface reports whether the email provider is configured.
 
 Admin's optional measured benchmark fields accept the test name/version, a
 positive score and its HTTPS source. Parts with matching test names can be
-compared by score. No benchmark values are seeded. Basic specification and
+compared by score. The two original CPUs include sourced Geekbench Browser multi-core chart snapshots dated December 2, 2026. Those aggregate scores can change as new results arrive. An administrator can replace or clear them. Basic specification and
 price comparisons work on the sample inventory. Upgrade advisor displays
 socket/memory warnings against the selected PC build and measured score changes
 when comparable benchmark data exists.

@@ -1,0 +1,12 @@
+{
+  "AMD Ryzen 5 7600": {
+    "name": "Geekbench Browser multi-core snapshot, 2026-12-02",
+    "score": 12896,
+    "source": "https://browser.geekbench.com/processors/amd-ryzen-5-7600"
+  },
+  "Intel Core i5-14400F": {
+    "name": "Geekbench Browser multi-core snapshot, 2026-12-02",
+    "score": 11427,
+    "source": "https://browser.geekbench.com/processors/intel-core-i5-14400f"
+  }
+}

@@ -1,5 +1,7 @@
 import seed from './public/catalog.json' with {type:'json'};
 
+import benchmarks from './benchmarks.json' with {type:'json'};
+
 const ready = new WeakMap();
 export const categories = ['CPU','Motherboard','RAM','GPU','Storage','PSU','Case'];
 export async function initializeStore(db) {
@@ -24,7 +26,11 @@ export async function initializeStore(db) {
 export async function getCatalog(db, includeInactive = false) {
   await initializeStore(db);
   const {results} = await db.prepare('SELECT id,data,active FROM products WHERE active=1 OR ?=1 ORDER BY id').bind(includeInactive?1:0).all();
-  return results.map(row => ({...JSON.parse(row.data),id:row.id,active:!!row.active}));
+  return results.map(row => {
+    const part=JSON.parse(row.data);
+    if (!Object.hasOwn(part,'benchmark') && benchmarks[part.name]) part.benchmark=benchmarks[part.name];
+    return {...part,id:row.id,active:!!row.active};
+  });
 }
 export function validateProduct(data) {
   if (!data || typeof data.name!=='string' || !data.name.trim() || data.name.length>120 ||
@@ -36,6 +42,7 @@ export function validateProduct(data) {
     if (data[key]!==null && data[key]!==undefined && (typeof data[key]!=='string' || data[key].length>40)) throw Error('Invalid compatibility field.');
     part[key]=data[key]||null;
   }
+  part.benchmark=null;
   if (data.benchmark) {
     const value=data.benchmark;
     if (typeof value.name!=='string' || value.name.length>80 || !value.name.trim() ||
