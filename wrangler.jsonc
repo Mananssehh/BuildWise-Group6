@@ -26,5 +26,8 @@
       "database_name": "buildwise-store",
       "database_id": "d32f06f5-38ba-4fd1-be68-8e83f5064d63"
     }
-  ]
+  ],
+  "vars": {
+    "ADMIN_EMAILS": "manansseh14@gmail.com"
+  }
 }

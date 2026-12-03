@@ -29,23 +29,25 @@ function renderCatalog(){
   $('categories').innerHTML=['All',...categories].map(key=>`<button data-category="${key}" aria-pressed="${category===key}">${label[key]||'All parts'}</button>`).join('');
   $('products').innerHTML=filtered.length?filtered.map(item=>`<article class="product"><span class="part-type">${label[item.category]}</span>
     <h3>${html(item.name)}</h3><p>${html(item.description)}</p><div class="product-row"><strong class="price">${money(item.price)}</strong><span class="stock">${item.stock} in stock</span></div>
-    <div class="product-actions"><button data-add="${item.id}" class="primary">Add to cart</button><button data-detail="${item.id}">Details</button></div></article>`).join(''):'<p>No matching parts. Try a different search or category.</p>';
+    <div class="product-actions"><button data-add="${item.id}" class="primary">Add to cart</button><button data-detail="${item.id}">Details & reviews</button></div></article>`).join(''):'<p>No matching parts. Try a different search or category.</p>';
 }
 function open(view){
   panelView=view;
-  $('panel-title').textContent={cart:'Your cart',builder:'PC builder',assistant:'BuildWise AI',detail:'Part details',account:'Your account',orders:'Your orders'}[view];
+  $('panel-title').textContent={cart:'Your cart',builder:'PC builder',assistant:'BuildWise AI',detail:'Part details',account:'Your account',orders:'Your orders',prebuilt:'Prebuilt PC lists',compare:'Compare parts',upgrades:'Upgrade advisor',deals:'Retailer price finder',notifications:'Notifications',admin:'Administrator dashboard',profile:'Profile & alerts'}[view];
   if(!panel.open)panel.showModal();
   if(view==='cart')renderCart();
   if(view==='builder')renderBuild();
   if(view==='assistant')renderChat();
   if(view==='account')renderAccount();
   if(view==='orders')renderOrders();
+  if(['prebuilt','compare','upgrades','deals','notifications','admin','profile'].includes(view))renderFeature(view);
 }
 function detail(item){
   open('detail');
   body.innerHTML=`<h3>${html(item.name)}</h3><p>${html(item.description)}</p><p>${label[item.category]} · ${item.stock} in stock</p>
     ${item.socket?`<p>Socket: ${html(item.socket)}</p>`:''}${item.memory?`<p>Memory: ${html(item.memory)}</p>`:''}
-    <p class="price">${money(item.price)}</p><button data-add="${item.id}" class="primary">Add to cart</button>`;
+    <p class="price">${money(item.price)}</p><button data-add="${item.id}" class="primary">Add to cart</button><section id="product-reviews"></section>`;
+  renderReviews(item);
 }
 function renderCart(){
   const items=Object.entries(cart).filter(([id])=>part(id));
@@ -152,7 +154,7 @@ $('close').onclick=()=>panel.close();panel.addEventListener('close',()=>{if(!pan
 body.addEventListener('change',event=>{const key=event.target.dataset.build;if(key){build[key]=event.target.value;save('bw-web-build',build);renderBuild();body.querySelector(`[data-build="${key}"]`).focus();}});
 $('search').onsubmit=event=>{event.preventDefault();query=$('query').value.trim().toLowerCase();category='All';renderCatalog();$('catalog-top').scrollIntoView();};
 $('sort').onchange=renderCatalog;
-try{const response=await fetch('/catalog.json');if(!response.ok)throw Error();catalog=await response.json();renderCatalog();syncCart();}
+try{const response=await fetch('/api/catalog');if(!response.ok)throw Error();catalog=(await response.json()).products;renderCatalog();syncCart();}
 catch{$('results').textContent='The catalog could not load. Refresh to try again.';}
 
 async function commerceApi(path,data){
@@ -170,7 +172,7 @@ function setAccount(email){
 function renderAccount(){
   if(account){
     body.innerHTML=`<p>Signed in as <strong>${html(account)}</strong></p>
-      <div class="tabs"><button data-open="orders">Order history</button><button id="logout">Log out</button></div>
+      <div class="tabs"><button data-open="orders">Order history</button><button data-open="profile">Profile & alerts</button><button id="logout">Log out</button></div>
       <p id="account-status" role="status"></p>`;
     $('logout').onclick=async()=>{
       $('logout').disabled=true;
@@ -257,3 +259,232 @@ try{
   if(returnedSession==='cancelled'){open('cart');$('checkout-status')?.append('Checkout cancelled. Your cart is saved.');}
   else if(returnedSession&&email)open('orders');
 }catch{}
+
+function featureContainer() {
+  const content=document.createElement('section');
+  content.className='feature-content';
+  body.replaceChildren(content);
+  return content;
+}
+function featureMessage(content,message) {
+  const status=content.querySelector('[role=status]');
+  if(status)status.textContent=message;
+}
+function optionList(parts,selected='') {
+  return parts.map(item=>`<option value="${item.id}" ${Number(selected)===item.id?'selected':''}>${html(item.name)} — ${money(item.price)}</option>`).join('');
+}
+function externalLink(value) {
+  try {const url=new URL(value);return url.protocol==='https:'?html(url.href):'';}catch{return '';}
+}
+async function renderReviews(item) {
+  const container=$('product-reviews');
+  if(!container)return;
+  container.innerHTML='<h3>Reviews & ratings</h3><p>Loading reviews…</p>';
+  try {
+    const {reviews}=await commerceApi('reviews?product='+item.id);
+    const average=reviews.length?reviews.reduce((sum,review)=>sum+review.rating,0)/reviews.length:0;
+    const own=reviews.find(review=>review.own);
+    container.innerHTML=`<h3>Reviews & ratings</h3><p>${reviews.length?average.toFixed(1)+' / 5 from '+reviews.length+' reviews':'Be the first to review this part.'}</p>
+      ${reviews.map(review=>`<article class="review"><strong>${html(review.author)} · ${review.rating}/5</strong><p>${html(review.body)}</p></article>`).join('')}
+      ${account?`<form class="feature-form" id="review-form"><h4>${own?'Update your review':'Write a review'}</h4>
+      <label>Rating <select name="rating">${[5,4,3,2,1].map(r=>`<option ${own?.rating===r?'selected':''}>${r}</option>`).join('')}</select></label>
+      <label>Review <textarea name="body" minlength="5" maxlength="1500" required>${html(own?.body||'')}</textarea></label>
+      <button>Save review</button><p role="status"></p></form>`:'<p>Sign in to write a review.</p>'}`;
+    const form=container.querySelector('form');
+    if(form)form.onsubmit=async event=>{
+      event.preventDefault();
+      const button=form.querySelector('button');button.disabled=true;
+      try {
+        await commerceApi('reviews',{product_id:item.id,rating:Number(form.elements.rating.value),body:form.elements.body.value});
+        if(container.isConnected)renderReviews(item);
+      }catch(error){featureMessage(container,error.message);button.disabled=false;}
+    };
+  }catch(error){container.textContent=error.message;}
+}
+async function renderFeature(view) {
+  const content=featureContainer();
+  try {
+    if(view==='prebuilt')return renderPrebuilt(content);
+    if(view==='compare')return renderComparison(content);
+    if(view==='upgrades')return renderUpgrades(content);
+    if(view==='deals')return renderDeals(content);
+    if(view==='profile')return await renderProfile(content);
+    if(view==='notifications')return await renderNotifications(content);
+    if(view==='admin')return await renderAdmin(content);
+  }catch(error){content.textContent=error.message;}
+}
+function renderPrebuilt(content) {
+  const templates=[
+    {name:'Budget gaming',cpu:2,gpu:8,board:4,description:'The lower-priced CPU and graphics card combination in our sample catalog.'},
+    {name:'Gaming & creation',cpu:2,gpu:7,board:4,description:'An Intel CPU and NVIDIA graphics card with 32GB DDR5 memory.'},
+    {name:'AM5 starting point',cpu:1,gpu:7,board:3,description:'An AM5 CPU and motherboard combination with DDR5 memory.'}
+  ];
+  content.innerHTML=templates.map(template=>{
+    const ids=[template.cpu,template.board,5,template.gpu,9,10,11];
+    const parts=ids.map(part).filter(item=>item&&item.active!==false);
+    const available=completeBuild(parts)&&!buildWarnings(parts).length&&parts.every(item=>item.stock>0);
+    return `<article class="preset"><h3>${template.name}</h3><p>${template.description}</p><ul>${parts.map(item=>`<li>${html(item.name)}</li>`).join('')}</ul>
+      <strong class="total">${money(parts.reduce((sum,item)=>sum+item.price,0))}</strong>
+      <div class="product-actions"><button data-add-build="${ids.join(',')}" ${available?'':'disabled'}>Add build to cart</button>
+      <button data-load="${ids.join(',')}" ${available?'':'disabled'}>Customize build</button><p role="status">${available?'':'One or more template parts are unavailable.'}</p></div></article>`;
+  }).join('');
+}
+function specs(item) {
+  return {
+    Price:money(item.price),
+    Stock:String(item.stock),
+    Socket:item.socket||'—',
+    'Memory type':item.memory||'—',
+    Details:item.description,
+    Benchmark:item.benchmark?item.benchmark.name+' · '+item.benchmark.score:'No measured score supplied'
+  };
+}
+function renderComparison(content) {
+  content.innerHTML=`<form class="feature-form"><label>Category <select name="category">${categories.map(key=>`<option value="${key}">${label[key]}</option>`).join('')}</select></label>
+    <label>First part <select name="first"></select></label><label>Second part <select name="second"></select></label></form>
+    <div id="comparison-result"></div>`;
+  const form=content.querySelector('form');
+  function update() {
+    const a=part(form.elements.first.value),b=part(form.elements.second.value);
+    const result=content.querySelector('#comparison-result');
+    if(!a||!b){result.textContent='Choose two available parts.';return;}
+    const first=specs(a),second=specs(b);
+    let comparison='Measured performance is available when an administrator supplies matching benchmark scores and their source.';
+    if(a.id===b.id)comparison='Select different parts to compare.';
+    else if(a.benchmark&&b.benchmark&&a.benchmark.name===b.benchmark.name)
+      comparison=`In ${a.benchmark.name}, ${a.benchmark.score>b.benchmark.score?a.name:b.name} has the higher recorded score. Compare the linked test conditions before buying.`;
+    result.innerHTML=`<div class="table-scroll"><table><thead><tr><th>Specification</th><th>${html(a.name)}</th><th>${html(b.name)}</th></tr></thead><tbody>
+      ${Object.keys(first).map(key=>`<tr><th>${key}</th><td>${html(first[key])}</td><td>${html(second[key])}</td></tr>`).join('')}</tbody></table></div>
+      <p>${html(comparison)}</p>${[a,b].filter(item=>item.benchmark&&externalLink(item.benchmark.source)).map(item=>`<p><a href="${externalLink(item.benchmark.source)}" target="_blank" rel="noopener noreferrer">${html(item.name)} benchmark source</a></p>`).join('')}`;
+  }
+  function populate() {
+    const options=catalog.filter(item=>item.category===form.elements.category.value);
+    form.elements.first.innerHTML=optionList(options);
+    form.elements.second.innerHTML=optionList(options,options[1]?.id);
+    update();
+  }
+  form.elements.category.onchange=populate;
+  form.elements.first.onchange=update;form.elements.second.onchange=update;
+  populate();
+}
+function renderUpgrades(content) {
+  content.innerHTML=`<form class="feature-form"><label>Current part <select name="current">${optionList(catalog)}</select></label>
+    <label>Upgrade budget (USD) <input name="budget" type="number" min="1" max="100000" step="1" value="350" required></label>
+    <button>Find upgrade paths</button></form><div id="upgrade-results"></div>`;
+  const form=content.querySelector('form');
+  form.onsubmit=event=>{
+    event.preventDefault();
+    const current=part(form.elements.current.value),budget=Number(form.elements.budget.value)*100;
+    const options=catalog.filter(item=>item.category===current.category&&item.id!==current.id&&item.stock>0&&item.price<=budget);
+    const result=content.querySelector('#upgrade-results');
+    if(!options.length){result.textContent='No alternative in-stock parts fit this upgrade budget.';return;}
+    result.innerHTML=options.map(item=>{
+      const known=current.benchmark&&item.benchmark&&current.benchmark.name===item.benchmark.name;
+      const gain=known?(item.benchmark.score/current.benchmark.score-1)*100:null;
+      const configuration={...build,[item.category]:item.id};
+      const checks=buildWarnings(Object.values(configuration).map(part).filter(Boolean));
+      const cpuChange=item.category==='CPU'&&item.socket!==current.socket;
+      const warning=checks.join(' ')||(cpuChange?'This socket change also requires a matching motherboard.':'Verify this part against your full system before buying.');
+      return `<article class="preset"><h3>${html(item.name)}</h3><strong>${money(item.price)}</strong>
+        <p>${gain===null?'An alternative catalog part. Performance improvement needs matching benchmark data.':html(item.benchmark.name)+': '+gain.toFixed(1)+'% score change.'}</p>
+        <p>${html(warning)}</p><button data-detail="${item.id}">Review part</button></article>`;
+    }).join('');
+  };
+}
+async function renderDeals(content) {
+  content.innerHTML=`<p>Check a public product page for its advertised USD price. Retailers may limit automated access.</p>
+    <form class="feature-form"><label>Catalog part <select name="product">${optionList(catalog)}</select></label>
+    <label>Retailer product URL <input name="url" type="url" placeholder="https://www.newegg.com/…" required></label>
+    <button>Check retailer price</button><p role="status"></p></form><div id="retailer-offers"></div><div id="retailer-links"></div>`;
+  const form=content.querySelector('form');
+  async function update() {
+    const item=part(form.elements.product.value);
+    content.querySelector('#retailer-links').innerHTML=`<p>Search retailers</p><div class="product-actions">
+      <a target="_blank" rel="noopener noreferrer" href="https://www.newegg.com/p/pl?d=${encodeURIComponent(item.name)}">Newegg</a>
+      <a target="_blank" rel="noopener noreferrer" href="https://www.bestbuy.com/site/searchpage.jsp?st=${encodeURIComponent(item.name)}">Best Buy</a>
+      <a target="_blank" rel="noopener noreferrer" href="https://www.microcenter.com/search/search_results.aspx?Ntt=${encodeURIComponent(item.name)}">Micro Center</a></div>`;
+    try {
+      const {offers}=await commerceApi('offers?product='+item.id);
+      if(!content.isConnected||Number(form.elements.product.value)!==item.id)return;
+      content.querySelector('#retailer-offers').innerHTML=offers.length?`<h3>Checked prices, lowest first</h3>${offers.filter(offer=>externalLink(offer.url)).map(offer=>`<article class="review"><a href="${externalLink(offer.url)}" target="_blank" rel="noopener noreferrer">${html(offer.name)}</a><strong> ${money(offer.price)}</strong>
+        <p>Checked ${new Date(offer.checked_at).toLocaleString()}. Confirm shipping, tax, and availability with the retailer.</p></article>`).join('')}`:'<p>No checked retailer offers for this part yet.</p>';
+    }catch(error){featureMessage(content,error.message);}
+  }
+  form.elements.product.onchange=update;
+  form.onsubmit=async event=>{
+    event.preventDefault();const button=form.querySelector('button');button.disabled=true;featureMessage(content,'Checking retailer…');
+    try {
+      await commerceApi('offers/check',{product_id:Number(form.elements.product.value),url:form.elements.url.value});
+      featureMessage(content,'Retailer price saved.');await update();
+    }catch(error){featureMessage(content,error.message);}finally{button.disabled=false;}
+  };
+  await update();
+}
+async function renderProfile(content) {
+  const profile=await commerceApi('profile');
+  content.innerHTML=`<p>${html(profile.email)}</p><form class="feature-form"><label>Display name <input name="display_name" maxlength="80" value="${html(profile.display_name)}"></label>
+    <label class="check-label"><input name="email_alerts" type="checkbox" ${profile.email_alerts?'checked':''}> Email me payment confirmations and requested alert tests</label>
+    <p>${profile.email_configured?'Email delivery is connected.':'Email delivery awaits the store owner’s provider configuration. In-app notifications are available.'}</p>
+    <button>Save profile</button><p role="status"></p></form>`;
+  const form=content.querySelector('form');
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    try {
+      await commerceApi('profile',{display_name:form.elements.display_name.value,email_alerts:form.elements.email_alerts.checked});
+      featureMessage(content,'Profile saved.');
+    }catch(error){featureMessage(content,error.message);}
+  };
+}
+async function renderNotifications(content) {
+  const {notifications}=await commerceApi('notifications');
+  content.innerHTML=`<div class="product-actions"><button id="notifications-read">Mark all read</button><button id="notifications-test">Send test alert</button></div>
+    <p role="status"></p>${notifications.length?notifications.map(item=>`<article class="review"><strong>${item.seen?'Read':'New'}</strong><p>${html(item.message)}</p><small>${new Date(item.created_at).toLocaleString()}</small></article>`).join(''):'<p>No notifications yet. Payment confirmations appear here.</p>'}`;
+  content.querySelector('#notifications-read').onclick=async()=>{
+    try{await commerceApi('notifications/read',{});if(content.isConnected)renderNotifications(content);}catch(error){featureMessage(content,error.message);}
+  };
+  content.querySelector('#notifications-test').onclick=async()=>{
+    try{await commerceApi('notifications/test',{});if(content.isConnected)renderNotifications(content);}catch(error){featureMessage(content,error.message);}
+  };
+}
+async function renderAdmin(content) {
+  const {counts,products,email_configured}=await commerceApi('admin');
+  content.innerHTML=`<div class="admin-stats"><strong>${counts.accounts} accounts</strong><strong>${counts.orders} orders</strong><strong>${counts.paid_orders} paid test orders</strong><strong>${money(counts.paid_total)} test total</strong></div>
+    <p>${email_configured?'Email provider connected.':'Email provider setup required for email delivery.'}</p>
+    <form class="feature-form" id="admin-product"><h3>Product editor</h3><input name="id" type="hidden">
+    <label>Product name <input name="name" maxlength="120" required></label>
+    <label>Category <select name="category">${categories.map(key=>`<option>${key}</option>`).join('')}</select></label>
+    <label>Price (USD) <input name="price" type="number" min="0" step=".01" required></label>
+    <label>Stock <input name="stock" type="number" min="0" step="1" required></label>
+    <label>CPU / board socket <input name="socket" maxlength="40"></label><label>RAM / board memory <input name="memory" maxlength="40"></label>
+    <label>Description <textarea name="description" maxlength="1000" required></textarea></label>
+    <label class="check-label"><input name="active" type="checkbox" checked> Active listing</label>
+    <details><summary>Measured benchmark (optional)</summary><label>Test name and version <input name="benchmark_name" maxlength="80"></label>
+      <label>Score <input name="benchmark_score" type="number" min=".01" step="any"></label><label>Source URL <input name="benchmark_source" type="url"></label></details>
+    <div class="product-actions"><button>Save product</button><button type="reset">New product</button></div><p role="status"></p></form>
+    <h3>Catalog inventory</h3>${products.map(item=>`<div class="panel-line"><span>${html(item.name)} · ${money(item.price)} · ${item.stock} in stock ${item.active?'':'· Hidden'}</span><button data-edit-product="${item.id}">Edit</button></div>`).join('')}`;
+  const form=content.querySelector('form');
+  form.onreset=()=>{form.elements.id.value='';};
+  content.querySelectorAll('[data-edit-product]').forEach(button=>button.onclick=()=>{
+    const item=products.find(product=>product.id===Number(button.dataset.editProduct));
+    for(const key of ['id','name','category','stock','description','socket','memory'])form.elements[key].value=item[key]??'';
+    form.elements.price.value=(item.price/100).toFixed(2);form.elements.active.checked=item.active;
+    form.elements.benchmark_name.value=item.benchmark?.name||'';
+    form.elements.benchmark_score.value=item.benchmark?.score||'';
+    form.elements.benchmark_source.value=item.benchmark?.source||'';
+    form.scrollIntoView({block:'start'});
+  });
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const data=Object.fromEntries(new FormData(form));
+    data.id=data.id?Number(data.id):undefined;data.price=Math.round(Number(data.price)*100);data.stock=Number(data.stock);
+    data.active=form.elements.active.checked;
+    if(data.benchmark_name||data.benchmark_score||data.benchmark_source)
+      data.benchmark={name:data.benchmark_name,score:Number(data.benchmark_score),source:data.benchmark_source};
+    const button=form.querySelector('button');button.disabled=true;
+    try {
+      await commerceApi('admin/product',data);
+      catalog=(await commerceApi('catalog')).products;renderCatalog();
+      if(content.isConnected){await renderAdmin(content);featureMessage(content,'Product saved. Catalog, AI and checkout use the updated data.');}
+    }catch(error){featureMessage(content,error.message);button.disabled=false;}
+  };
+}

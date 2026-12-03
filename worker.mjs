@@ -1,5 +1,6 @@
 import {commerce} from './commerce.mjs';
-import catalog from './public/catalog.json' with { type: 'json' };
+import {getCatalog} from './store.mjs';
+import {features} from './features.mjs';
 
 const categories = ['CPU','Motherboard','RAM','GPU','Storage','PSU','Case'];
 const uses = ['gaming','school','work','editing','general','unknown'];
@@ -17,7 +18,7 @@ const intentSchema = {
 const dollars = cents => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
 const respond = (data,status=200) => Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 
-export function recommend(intent) {
+export function recommend(intent,catalog) {
   const {category,use,vendor} = intent;
   const budget = intent.budget * 100;
   const answer = (reply,parts=[],build=false) => ({
@@ -75,11 +76,14 @@ async function readChat(request) {
 export default {
   async fetch(request,env) {
     const url=new URL(request.url);
+    if (['/api/catalog','/api/profile','/api/reviews','/api/offers','/api/offers/check','/api/notifications','/api/notifications/read','/api/notifications/test','/api/admin','/api/admin/product'].includes(url.pathname)) return features(request,env);
     if (['/api/account','/api/account/login','/api/account/register','/api/account/logout','/api/orders','/api/checkout','/api/stripe/webhook'].includes(url.pathname)) return commerce(request,env);
     if (url.pathname!=='/api/assistant') return env.ASSETS.fetch(request);
     if (request.method!=='POST') return respond({error:'Use POST.'},405);
     if (request.headers.get('Origin')!==url.origin) return respond({error:'Open BuildWise to use the assistant.'},403);
     if (!env.AI) return respond({error:'The host needs to finish assistant setup.'},503);
+    if (!(await env.ACCOUNT_LIMIT.limit({key:'ai:'+(request.headers.get('CF-Connecting-IP')||'local')})).success)
+      return respond({error:'Too many requests. Try again in a minute.'},429);
     let messages;
     try { messages=await readChat(request); }
     catch { return respond({error:'Send a valid message under 600 characters.'},400); }
@@ -92,7 +96,7 @@ export default {
       if (!intent || !['PC',...categories].includes(intent.category) || !uses.includes(intent.use) ||
         !['any','AMD','NVIDIA'].includes(intent.vendor) || !Number.isInteger(intent.budget) ||
         intent.budget<0 || intent.budget>100000) throw Error('Invalid intent');
-      return respond(recommend(intent));
+      return respond(recommend(intent,await getCatalog(env.DB)));
     } catch (error) {
       console.warn('BuildWise AI request failed', {name:error?.name, code:error?.code});
       return respond({error:'The model could not complete that request. Try again shortly or check the host’s AI quota.'},503);

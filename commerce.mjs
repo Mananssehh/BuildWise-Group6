@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import catalog from './public/catalog.json' with {type:'json'};
+import {getCatalog,initializeStore,orderNotice,deliverEmails} from './store.mjs';
 
 const cookieName='__Host-bw_session';
 const lifetime=7*24*60*60;
@@ -24,7 +24,7 @@ function equal(a,b){
   for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);
   return diff===0;
 }
-async function readBody(request,limit){
+export async function readBody(request,limit){
   const reader=request.body?.getReader();
   if(!reader)throw Error('Missing request body.');
   const decoder=new TextDecoder();
@@ -37,7 +37,7 @@ async function readBody(request,limit){
     body+=decoder.decode(value,{stream:true});
   }
 }
-async function currentAccount(request,db){
+export async function currentAccount(request,db){
   const session=token(request);
   if(!session)return null;
   return db.prepare('SELECT a.id,a.email FROM accounts a JOIN sessions s ON s.account_id=a.id WHERE s.token_hash=? AND s.expires_at>?')
@@ -78,6 +78,7 @@ async function accountAction(request,env,path,body){
 async function checkout(request,env,account,body){
   if(!testKey(env)||!env.STRIPE_WEBHOOK_SECRET)return error('Stripe test checkout has not been configured.',503);
   if(!(await env.ACCOUNT_LIMIT.limit({key:'checkout:'+account.id})).success)return error('Too many checkout attempts. Try again in a minute.',429);
+  const catalog=await getCatalog(env.DB);
   const {items,attempt}=body;
   if(!Array.isArray(items)||!items.length||items.length>catalog.length||
     typeof attempt!=='string'||!/^[a-f0-9-]{36}$/.test(attempt))return error('Your cart is empty or invalid.',400);
@@ -92,6 +93,7 @@ async function checkout(request,env,account,body){
   const amount=lines.reduce((sum,line)=>sum+line.price*line.qty,0);
   const origin=new URL(request.url).origin;
   const session=await stripe(env).checkout.sessions.create({
+    metadata:{app:'buildwise'},
     mode:'payment', customer_email:account.email, client_reference_id:account.id,
     success_url:origin+'/?checkout={CHECKOUT_SESSION_ID}', cancel_url:origin+'/?checkout=cancelled',
     integration_identifier:'buildwise-checkout-qzjxtmvp',
@@ -124,9 +126,11 @@ async function webhook(request,env){
   }
   if(status){
     const order=await env.DB.prepare('SELECT account_id,amount FROM orders WHERE session_id=?').bind(session.id).first();
+    if(!order && session.metadata?.app==='buildwise')return error('Order is being saved. Retry delivery.',503);
     if(order && order.account_id===session.client_reference_id && order.amount===session.amount_total && session.currency==='usd'){
       await env.DB.prepare("UPDATE orders SET status=? WHERE session_id=? AND status<>'paid' AND (status='pending' OR ?='paid')")
         .bind(status,session.id,status).run();
+      if(status==='paid'){await orderNotice(env.DB,session.id);await deliverEmails(env);}
     }
   }
   return response({received:true});
@@ -138,6 +142,7 @@ export async function commerce(request,env){
   if(!read&&path!=='/api/stripe/webhook'&&request.headers.get('Origin')!==url.origin)return error('Open BuildWise to continue.',403);
   if(!env.DB)return error('The host needs to configure the BuildWise database.',503);
   try{
+    await initializeStore(env.DB);
     if(path==='/api/stripe/webhook')return await webhook(request,env);
     if(path==='/api/account/logout'){
       const session=token(request);
