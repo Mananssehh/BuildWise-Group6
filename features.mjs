@@ -1,6 +1,6 @@
 import {currentAccount,readBody} from './commerce.mjs';
 import {getCatalog,initializeStore,validateProduct,adminAccount,createNotification,deliverEmails} from './store.mjs';
-import {scrapeOffer} from './offers.mjs';
+import {scrapeOffer,discoverOffers,modelMatches} from './offers.mjs';
 
 const respond=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 export async function features(request,env) {
@@ -10,6 +10,28 @@ export async function features(request,env) {
   try {
     await initializeStore(env.DB);
     if(path==='/api/catalog' && !writing) return respond({products:await getCatalog(env.DB)});
+    if(path==='/api/offers/search'&&writing) {
+      if(!(await env.ACCOUNT_LIMIT.limit({key:'price-search:'+(request.headers.get('CF-Connecting-IP')||'local')})).success)
+        return respond({error:'Too many searches. Try again in a minute.'},429);
+      const data=JSON.parse(await readBody(request,4096));
+      const product=(await getCatalog(env.DB)).find(part=>part.id===data?.product_id);
+      if(!product)return respond({error:'Choose a catalog part.'},400);
+      if(!env.BRAVE_SEARCH_API_KEY)return respond({error:'Automatic internet search is awaiting store setup. You can check a retailer URL below.',code:'search_not_configured'},503);
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS price_searches (product_id INTEGER PRIMARY KEY,result TEXT NOT NULL,checked_at INTEGER NOT NULL)').run();
+      const cached=await env.DB.prepare('SELECT result,checked_at FROM price_searches WHERE product_id=?').bind(product.id).first();
+      if(cached&&Date.now()-cached.checked_at<20*60*1000) {
+        const previous=JSON.parse(cached.result);
+        if(previous.catalog_price===product.price&&previous.product_name===product.name)return respond({...previous,cached:true});
+      }
+      const result=await discoverOffers(product,env);
+      if(result.offers.length) {
+        await env.DB.batch(result.offers.map(offer=>env.DB.prepare('INSERT INTO retailer_offers VALUES(?,?,?,?,?,?) ON CONFLICT(product_id,url) DO UPDATE SET name=excluded.name,price=excluded.price,currency=excluded.currency,checked_at=excluded.checked_at')
+          .bind(product.id,offer.url,offer.name,offer.price,offer.currency,offer.checked_at)));
+        await env.DB.prepare('INSERT INTO price_searches VALUES(?,?,?) ON CONFLICT(product_id) DO UPDATE SET result=excluded.result,checked_at=excluded.checked_at')
+          .bind(product.id,JSON.stringify(result),result.searched_at).run();
+      }
+      return respond({...result,cached:false});
+    }
     const account=await currentAccount(request,env.DB);
     const admin=adminAccount(account,env);
     if (path==='/api/profile'&&!writing) {
@@ -91,8 +113,7 @@ export async function features(request,env) {
       const product=(await getCatalog(env.DB)).find(part=>part.id===data.product_id);
       if(!product)return respond({error:'Choose a catalog product.'},400);
       const offer=await scrapeOffer(data.url);
-      const terms=product.name.toLowerCase().split(/\s+/).filter(word=>/[0-9]/.test(word));
-      if(!terms.length||!terms.every(term=>offer.name.toLowerCase().includes(term)))
+      if(!modelMatches(product,offer.name))
         return respond({error:'Retailer listing does not clearly match the selected product.'},400);
       await env.DB.prepare('INSERT INTO retailer_offers VALUES(?,?,?,?,?,?) ON CONFLICT(product_id,url) DO UPDATE SET name=excluded.name,price=excluded.price,currency=excluded.currency,checked_at=excluded.checked_at')
         .bind(product.id,offer.url,offer.name,offer.price,offer.currency,offer.checked_at).run();

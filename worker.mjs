@@ -76,7 +76,7 @@ async function readChat(request) {
 export default {
   async fetch(request,env) {
     const url=new URL(request.url);
-    if (['/api/catalog','/api/profile','/api/reviews','/api/offers','/api/offers/check','/api/notifications','/api/notifications/read','/api/notifications/test','/api/admin','/api/admin/product'].includes(url.pathname)) return features(request,env);
+    if (['/api/catalog','/api/profile','/api/reviews','/api/offers','/api/offers/check','/api/offers/search','/api/notifications','/api/notifications/read','/api/notifications/test','/api/admin','/api/admin/product'].includes(url.pathname)) return features(request,env);
     if (['/api/account','/api/account/login','/api/account/register','/api/account/logout','/api/orders','/api/checkout','/api/stripe/webhook'].includes(url.pathname)) return commerce(request,env);
     if (url.pathname!=='/api/assistant') return env.ASSETS.fetch(request);
     if (request.method!=='POST') return respond({error:'Use POST.'},405);

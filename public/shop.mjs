@@ -6,6 +6,7 @@ const html=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{notify('This browser could not save your changes.');return false;}}
 let catalog=[];
+let priceProductId=null;
 let cart=read('bw-web-cart',{}),build=read('bw-web-build',{}),chats=read('bw-web-chats',[]);
 let account=null, afterSignIn=false, accountMode='login', checkoutAttempt, startingCheckout=false;
 let category='All',query='',panelView='',turns=[],chatId='',viewSaved=false,busy=false,error='',draft='',noticeTimer;
@@ -29,7 +30,7 @@ function renderCatalog(){
   $('categories').innerHTML=['All',...categories].map(key=>`<button data-category="${key}" aria-pressed="${category===key}">${label[key]||'All parts'}</button>`).join('');
   $('products').innerHTML=filtered.length?filtered.map(item=>`<article class="product"><span class="part-type">${label[item.category]}</span>
     <h3>${html(item.name)}</h3><p>${html(item.description)}</p><div class="product-row"><strong class="price">${money(item.price)}</strong><span class="stock">${item.stock} in stock</span></div>
-    <div class="product-actions"><button data-add="${item.id}" class="primary">Add to cart</button><button data-detail="${item.id}">Details & reviews</button></div></article>`).join(''):'<p>No matching parts. Try a different search or category.</p>';
+    <div class="product-actions"><button data-add="${item.id}" class="primary">Add to cart</button><button data-detail="${item.id}">Details & reviews</button><button data-find-price="${item.id}">Find cheaper</button></div></article>`).join(''):'<p>No matching parts. Try a different search or category.</p>';
 }
 function open(view){
   panelView=view;
@@ -46,7 +47,7 @@ function detail(item){
   open('detail');
   body.innerHTML=`<h3>${html(item.name)}</h3><p>${html(item.description)}</p><p>${label[item.category]} · ${item.stock} in stock</p>
     ${item.socket?`<p>Socket: ${html(item.socket)}</p>`:''}${item.memory?`<p>Memory: ${html(item.memory)}</p>`:''}
-    <p class="price">${money(item.price)}</p><button data-add="${item.id}" class="primary">Add to cart</button><section id="product-reviews"></section>`;
+    <p class="price">${money(item.price)}</p><button data-add="${item.id}" class="primary">Add to cart</button><button data-find-price="${item.id}">Find cheaper online</button><section id="product-reviews"></section>`;
   renderReviews(item);
 }
 function renderCart(){
@@ -99,7 +100,7 @@ function renderChat(){
   const transcript=turns.map(turn=>{
     const result=turn.result;
     const picks=result?.ids.map(part).filter(Boolean)||[];
-    return `<div class="bubble user">${html(turn.question)}</div>${result?`<div class="bubble">${html(result.reply)}</div>`:''}${picks.length?`<div class="recommend">${picks.map(item=>`<div class="panel-line"><span>${html(item.name)}</span><strong>${money(item.price)}</strong></div>`).join('')}
+    return `<div class="bubble user">${html(turn.question)}</div>${result?`<div class="bubble">${html(result.reply)}</div>`:''}${picks.length?`<div class="recommend">${picks.map(item=>`<div class="panel-line"><span>${html(item.name)} <button data-find-price="${item.id}">Find cheaper</button></span><strong>${money(item.price)}</strong></div>`).join('')}
       ${result.build?`<strong class="total">Estimated total ${money(result.total)}</strong><div class="product-actions"><button class="primary" data-add-build="${picks.map(item=>item.id).join(',')}" ${completeBuild(picks)&&!buildWarnings(picks).length?'':'disabled'}>Add build to cart</button>
       <button data-load="${picks.map(item=>item.id).join(',')}">Open in PC builder</button><p role="status"></p></div>`:''}</div>`:''}`;
   }).join('');
@@ -135,6 +136,7 @@ document.addEventListener('click',event=>{
   if(d.category){category=d.category;renderCatalog();}
   if(d.detail)detail(part(d.detail));
   if(d.add)changeCart(d.add,1);
+  if(d.findPrice){priceProductId=Number(d.findPrice);open('deals');}
   if(d.addBuild)addBuildToCart(d.addBuild,button.parentElement.querySelector('[role="status"]'));
   if(d.qty)changeCart(d.qty,Number(d.delta));
   if(d.load){build=Object.fromEntries(d.load.split(',').map(part).filter(Boolean).map(item=>[item.category,item.id]));save('bw-web-build',build);open('builder');}
@@ -392,33 +394,73 @@ function renderUpgrades(content) {
   };
 }
 async function renderDeals(content) {
-  content.innerHTML=`<p>Check a public product page for its advertised USD price. Retailers may limit automated access.</p>
-    <form class="feature-form"><label>Catalog part <select name="product">${optionList(catalog)}</select></label>
+  const automatic=priceProductId!==null;
+  const selected=priceProductId;
+  priceProductId=null;
+  content.innerHTML=`<p>Search retailer listings and check the advertised price for your selected part.</p>
+    <form class="feature-form" id="internet-prices"><label>Catalog part <select name="product">${optionList(catalog,selected)}</select></label>
+    <button class="primary">Search internet prices</button></form>
+    <p role="status" aria-live="polite"></p><div id="internet-results"></div>
+    <div id="retailer-offers"></div><div id="retailer-links"></div>
+    <details><summary>Check a specific retailer URL</summary>
+    <form class="feature-form" id="manual-price">
     <label>Retailer product URL <input name="url" type="url" placeholder="https://www.newegg.com/…" required></label>
-    <button>Check retailer price</button><p role="status"></p></form><div id="retailer-offers"></div><div id="retailer-links"></div>`;
-  const form=content.querySelector('form');
+    <button>Check this page</button></form></details>`;
+  const form=content.querySelector('#internet-prices'),manual=content.querySelector('#manual-price');
+  const status=content.querySelector('[role=status]');
   async function update() {
     const item=part(form.elements.product.value);
-    content.querySelector('#retailer-links').innerHTML=`<p>Search retailers</p><div class="product-actions">
+    if(!item)return;
+    content.querySelector('#retailer-links').innerHTML=`<p>Search retailers directly</p><div class="product-actions">
       <a target="_blank" rel="noopener noreferrer" href="https://www.newegg.com/p/pl?d=${encodeURIComponent(item.name)}">Newegg</a>
       <a target="_blank" rel="noopener noreferrer" href="https://www.bestbuy.com/site/searchpage.jsp?st=${encodeURIComponent(item.name)}">Best Buy</a>
-      <a target="_blank" rel="noopener noreferrer" href="https://www.microcenter.com/search/search_results.aspx?Ntt=${encodeURIComponent(item.name)}">Micro Center</a></div>`;
+      <a target="_blank" rel="noopener noreferrer" href="https://www.microcenter.com/search/search_results.aspx?Ntt=${encodeURIComponent(item.name)}">Micro Center</a>
+      <a target="_blank" rel="noopener noreferrer" href="https://www.bhphotovideo.com/c/search?q=${encodeURIComponent(item.name)}&sts=ma">B&H</a></div>`;
     try {
       const {offers}=await commerceApi('offers?product='+item.id);
       if(!content.isConnected||Number(form.elements.product.value)!==item.id)return;
-      content.querySelector('#retailer-offers').innerHTML=offers.length?`<h3>Checked prices, lowest first</h3>${offers.filter(offer=>externalLink(offer.url)).map(offer=>`<article class="review"><a href="${externalLink(offer.url)}" target="_blank" rel="noopener noreferrer">${html(offer.name)}</a><strong> ${money(offer.price)}</strong>
-        <p>Checked ${new Date(offer.checked_at).toLocaleString()}. Confirm shipping, tax, and availability with the retailer.</p></article>`).join('')}`:'<p>No checked retailer offers for this part yet.</p>';
-    }catch(error){featureMessage(content,error.message);}
+      content.querySelector('#retailer-offers').innerHTML=offers.length?`<details><summary>Previously checked offers</summary>${offers.filter(offer=>externalLink(offer.url)).map(offer=>`<article class="review"><a href="${externalLink(offer.url)}" target="_blank" rel="noopener noreferrer">${html(offer.name)}</a><strong> ${money(offer.price)}</strong>
+        <p>Checked ${new Date(offer.checked_at).toLocaleString()}. Confirm current price at the retailer.</p></article>`).join('')}</details>`:'';
+    }catch(error){status.textContent=error.message;}
   }
-  form.elements.product.onchange=update;
-  form.onsubmit=async event=>{
-    event.preventDefault();const button=form.querySelector('button');button.disabled=true;featureMessage(content,'Checking retailer…');
+  async function search() {
+    const id=Number(form.elements.product.value),item=part(id);
+    if(!item)return;
+    form.elements.product.disabled=true;
+    const button=form.querySelector('button');button.disabled=true;
+    manual.querySelector('button').disabled=true;
+    const output=content.querySelector('#internet-results');
+    output.replaceChildren();
+    status.textContent='Searching the internet and checking retailer pages…';
     try {
-      await commerceApi('offers/check',{product_id:Number(form.elements.product.value),url:form.elements.url.value});
-      featureMessage(content,'Retailer price saved.');await update();
-    }catch(error){featureMessage(content,error.message);}finally{button.disabled=false;}
+      const result=await commerceApi('offers/search',{product_id:id});
+      if(!content.isConnected)return;
+      status.textContent=result.message;
+      output.innerHTML=`<p>BuildWise catalog price <strong>${money(result.catalog_price)}</strong> · Search ${new Date(result.searched_at).toLocaleString()}${result.cached?' · Recent cached search':''}</p>
+        ${result.offers.filter(offer=>externalLink(offer.url)).map(offer=>`<article class="preset"><h3>${html(offer.retailer)}</h3>
+        <p>${html(offer.name)}</p><strong>${money(offer.price)}</strong>
+        <p>${offer.cheaper?'Part price is '+money(offer.savings)+' lower than the catalog.':'This part price is '+money(Math.max(0,-offer.savings))+' above the catalog.'}</p>
+        <p>${html(offer.availability||'Confirm availability')} · Check shipping, tax, and condition.</p>
+        <a href="${externalLink(offer.url)}" target="_blank" rel="noopener noreferrer">View retailer offer</a></article>`).join('')}
+        ${result.checks.some(check=>check.status==='unavailable')?`<details><summary>Pages we could not price-check</summary>${result.checks.filter(check=>check.status==='unavailable'&&externalLink(check.url)).map(check=>`<p><a href="${externalLink(check.url)}" target="_blank" rel="noopener noreferrer">${html(check.retailer)}</a> — ${html(check.reason)}</p>`).join('')}</details>`:''}`;
+    }catch(error){if(content.isConnected)status.textContent=error.message;}
+    finally {
+      button.disabled=false;form.elements.product.disabled=false;manual.querySelector('button').disabled=false;
+    }
+  }
+  form.elements.product.onchange=()=>{
+    content.querySelector('#internet-results').replaceChildren();status.textContent='';update();
+  };
+  form.onsubmit=event=>{event.preventDefault();search();};
+  manual.onsubmit=async event=>{
+    event.preventDefault();const button=manual.querySelector('button');button.disabled=true;status.textContent='Checking retailer page…';
+    try {
+      await commerceApi('offers/check',{product_id:Number(form.elements.product.value),url:manual.elements.url.value});
+      status.textContent='Retailer price saved.';await update();
+    }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
   };
   await update();
+  if(automatic&&content.isConnected)await search();
 }
 async function renderProfile(content) {
   const profile=await commerceApi('profile');
